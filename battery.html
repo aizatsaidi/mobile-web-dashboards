@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <title>System Status</title>
+
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@ionic/core@8/dist/ionic/ionic.esm.js"></script>
+  <script nomodule src="https://cdn.jsdelivr.net/npm/@ionic/core@8/dist/ionic/ionic.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@7/dist/ionicons/ionicons.esm.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@ionic/core@8/css/ionic.bundle.css">
+
+  <style>
+    :root {
+      --accent: #22c3f0;
+      --good: #4ade80;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    html, body { background: #0b1020; }
+
+    ion-content {
+      --background: transparent;
+      color: var(--text);
+    }
+
+    /* Dark gradient background with soft colour glows */
+    .bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(60% 40% at 85% 5%, rgba(190, 40, 80, 0.45), transparent 70%),
+        radial-gradient(50% 45% at 35% 15%, rgba(40, 90, 200, 0.35), transparent 70%),
+        linear-gradient(180deg, #0d0f1a 0%, #101731 55%, #0b1020 100%);
+    }
+
+    .screen {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+      text-align: center;
+      transition: justify-content 0.3s;
+    }
+    .screen.has-result { justify-content: flex-start; padding-top: 12vh; }
+
+    h1 {
+      margin: 0;
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, #22d3ee, #3b82f6);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    /* Glowing scan button */
+    .scan-wrap { margin-top: 44px; display: flex; flex-direction: column; align-items: center; }
+    .screen.has-result .scan-wrap { margin-top: 32px; }
+
+    #scan-button {
+      --background: rgba(15, 23, 42, 0.9);
+      --background-activated: rgba(30, 41, 59, 1);
+      --background-hover: rgba(30, 41, 59, 1);
+      --border-radius: 50%;
+      --box-shadow: 0 0 28px rgba(34, 195, 240, 0.35), inset 0 0 14px rgba(34, 195, 240, 0.12);
+      --padding-start: 0;
+      --padding-end: 0;
+      width: 124px;
+      height: 124px;
+      margin: 0;
+      border: 1px solid rgba(34, 195, 240, 0.35);
+      border-radius: 50%;
+      color: var(--accent);
+      animation: glow 2.6s ease-in-out infinite;
+    }
+    #scan-button ion-icon { font-size: 44px; }
+    #scan-button ion-spinner { width: 44px; height: 44px; color: var(--accent); }
+    #scan-button.done { animation: none; --box-shadow: 0 0 18px rgba(34, 195, 240, 0.2); }
+
+    @keyframes glow {
+      0%, 100% { box-shadow: 0 0 22px rgba(34, 195, 240, 0.25); }
+      50%      { box-shadow: 0 0 46px rgba(34, 195, 240, 0.6); }
+    }
+
+    .scan-label {
+      margin-top: 18px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #1fa6c9;
+    }
+    .scan-label.error { color: var(--bad); }
+
+    /* Results card */
+    ion-card.result {
+      width: 100%;
+      max-width: 420px;
+      margin: 26px 0 0;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text);
+      animation: rise 0.4s ease-out;
+    }
+    ion-card.result[hidden] { display: none; }
+    @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+    .card-body { padding: 22px 20px 20px; }
+
+    .percent { font-size: 4.2rem; font-weight: 800; line-height: 1; }
+    .percent small { font-size: 1.4rem; font-weight: 600; color: var(--muted); margin-left: 4px; }
+
+    ion-progress-bar {
+      margin: 16px 0 20px;
+      height: 10px;
+      border-radius: 6px;
+      --background: rgba(148, 163, 184, 0.25);
+      --progress-background: var(--good);
+    }
+
+    .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .tile {
+      padding: 16px 8px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .tile ion-icon { font-size: 26px; }
+    .tile .k {
+      margin-top: 6px;
+      font-size: 0.72rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .tile .v { margin-top: 4px; font-size: 1rem; font-weight: 700; }
+
+    .unavailable {
+      padding: 28px 20px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+  </style>
+</head>
+
+<body>
+  <ion-app>
+    <div class="bg"></div>
+
+    <ion-content>
+      <main class="screen" id="screen">
+        <h1>System Status</h1>
+        <p class="subtitle">Hardware Diagnostics &amp; Power Manager</p>
+
+        <div class="scan-wrap">
+          <ion-button id="scan-button" fill="clear" aria-label="Scan battery">
+            <ion-icon id="scan-icon" slot="icon-only" name="flash-outline"></ion-icon>
+          </ion-button>
+          <div class="scan-label" id="scan-label" role="status">Tap to scan</div>
+        </div>
+
+        <ion-card class="result" id="result-card" hidden>
+          <!-- Filled in by JavaScript -->
+        </ion-card>
+      </main>
+    </ion-content>
+  </ion-app>
+
+  <script>
+    const screen = document.getElementById('screen');
+    const button = document.getElementById('scan-button');
+    const label = document.getElementById('scan-label');
+    const card = document.getElementById('result-card');
+
+    let battery = null;
+
+    function setButtonIcon(name) {
+      button.innerHTML = `<ion-icon slot="icon-only" name="${name}"></ion-icon>`;
+    }
+
+    function setScanning() {
+      button.innerHTML = '<ion-spinner slot="icon-only" name="crescent"></ion-spinner>';
+      button.disabled = true;
+      label.textContent = 'Scanning...';
+      label.classList.remove('error');
+    }
+
+    function formatDuration(seconds) {
+      const totalMinutes = Math.max(1, Math.round(seconds / 60));
+      if (totalMinutes < 60) return `${totalMinutes} min`;
+      const hours = Math.floor(totalMinutes / 60);
+      const minutes = totalMinutes % 60;
+      return minutes ? `${hours} h ${minutes} min` : `${hours} h`;
+    }
+
+    // Returns the text for the "Estim. Time" tile.
+    function estimateText(b) {
+      if (b.charging) {
+        if (b.level >= 1) return 'Fully charged';
+        if (Number.isFinite(b.chargingTime) && b.chargingTime > 0) {
+          return `${formatDuration(b.chargingTime)} to full`;
+        }
+      } else if (Number.isFinite(b.dischargingTime) && b.dischargingTime > 0) {
+        return `${formatDuration(b.dischargingTime)} left`;
+      }
+      return 'Time unavailable';
+    }
+
+    function renderResult(b) {
+      const percent = Math.round(b.level * 100);
+      const full = b.charging && b.level >= 1;
+      const statusText = full ? 'Full' : b.charging ? 'Charging' : 'Not charging';
+      const statusColor = b.charging ? 'var(--good)' : 'var(--text)';
+      const statusIcon = b.charging ? 'battery-charging-outline' : 'battery-half-outline';
+
+      let barColor = 'var(--good)';
+      if (!b.charging && percent <= 20) barColor = 'var(--bad)';
+      else if (!b.charging && percent <= 50) barColor = 'var(--warn)';
+
+      card.innerHTML = `
+        <div class="card-body">
+          <div class="percent">${percent}<small>%</small></div>
+          <ion-progress-bar value="${b.level}" style="--progress-background:${barColor}"></ion-progress-bar>
+          <div class="tiles">
+            <div class="tile">
+              <ion-icon name="${statusIcon}" style="color:${statusColor}"></ion-icon>
+              <div class="k">Status</div>
+              <div class="v" style="color:${statusColor}">${statusText}</div>
+            </div>
+            <div class="tile">
+              <ion-icon name="hourglass-outline"></ion-icon>
+              <div class="k">Estim. Time</div>
+              <div class="v">${estimateText(b)}</div>
+            </div>
+          </div>
+        </div>`;
+      card.hidden = false;
+    }
+
+    function showUnavailable() {
+      card.innerHTML = '<div class="unavailable">Battery status unavailable</div>';
+      card.hidden = false;
+      screen.classList.add('has-result');
+      setButtonIcon('alert-circle-outline');
+      button.disabled = false;
+      button.classList.remove('done');
+      label.textContent = 'Unavailable';
+      label.classList.add('error');
+    }
+
+    function showResult(b) {
+      renderResult(b);
+      screen.classList.add('has-result');
+      setButtonIcon('checkmark-outline');
+      button.classList.add('done');
+      button.disabled = false;
+      label.textContent = 'Updated';
+      label.classList.remove('error');
+    }
+
+    button.addEventListener('click', async () => {
+      if (!('getBattery' in navigator)) {
+        showUnavailable();
+        return;
+      }
+
+      setScanning();
+
+      try {
+        battery = await navigator.getBattery();
+        showResult(battery);
+
+        // Keep the card live after the first scan.
+        const refresh = () => renderResult(battery);
+        ['levelchange', 'chargingchange', 'chargingtimechange', 'dischargingtimechange']
+          .forEach((name) => battery.addEventListener(name, refresh));
+      } catch (error) {
+        showUnavailable();
+      }
+    });
+  </script>
+</body>
+</html>
