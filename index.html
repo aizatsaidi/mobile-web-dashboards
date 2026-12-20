@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b4f4a">
+  <title>Network Status</title>
+
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@ionic/core@8/dist/ionic/ionic.esm.js"></script>
+  <script nomodule src="https://cdn.jsdelivr.net/npm/@ionic/core@8/dist/ionic/ionic.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@7/dist/ionicons/ionicons.esm.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@ionic/core@8/css/ionic.bundle.css">
+
+  <style>
+    :root {
+      --bg: #0b4f4a;
+      --tile: #d9f4e8;
+      --ink: #0b3b37;
+      --accent: #1fa07a;
+    }
+
+    html, body { background: var(--bg); }
+
+    ion-content {
+      --background: var(--bg);
+      --color: #fff;
+      color: #fff;
+    }
+
+    .screen {
+      max-width: 460px;
+      margin: 0 auto;
+      padding: 20px 18px calc(24px + env(safe-area-inset-bottom));
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 1.4rem;
+      font-weight: 600;
+    }
+    .topbar .brand { display: flex; align-items: center; gap: 8px; }
+    .topbar, .topbar ion-icon { color: #fff; }
+    .topbar ion-icon { font-size: 30px; }
+
+    h1 {
+      margin: 22px 0 18px;
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    ion-card.tile {
+      margin: 0;
+      border-radius: 20px;
+      background: var(--tile);
+      color: var(--ink);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+    }
+    .tile .body {
+      padding: 16px 14px;
+      min-height: 132px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .tile ion-icon { font-size: 34px; color: var(--accent); }
+    .tile .label { margin-top: 6px; font-size: 0.95rem; font-weight: 700; }
+    .tile .value { margin-top: 6px; font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+
+    ion-toggle {
+      --track-background: rgba(11, 59, 55, 0.3);
+      --track-background-checked: var(--accent);
+      --handle-background-checked: #fff;
+      pointer-events: none;
+      padding: 0;
+      width: 52px;
+    }
+
+    .unavailable {
+      padding: 36px 20px;
+      text-align: center;
+      font-size: 1.15rem;
+      font-weight: 700;
+      border-radius: 20px;
+      background: var(--tile);
+      color: var(--ink);
+    }
+  </style>
+</head>
+
+<body>
+  <ion-app>
+    <ion-content>
+      <main class="screen">
+        <div class="topbar">
+          <div class="brand"><ion-icon name="radio-button-on-outline"></ion-icon> ionic</div>
+          <ion-icon id="wifi-icon" name="wifi"></ion-icon>
+        </div>
+
+        <h1>Network status</h1>
+
+        <div id="dashboard" class="grid" role="status" aria-live="polite">
+          <ion-card class="tile">
+            <div class="body">
+              <ion-icon name="wifi"></ion-icon>
+              <div>
+                <div class="label">Quality</div>
+                <div class="value" id="quality">-</div>
+              </div>
+            </div>
+          </ion-card>
+
+          <ion-card class="tile">
+            <div class="body">
+              <ion-icon name="download-outline"></ion-icon>
+              <div>
+                <div class="label">Download</div>
+                <div class="value" id="download">-</div>
+              </div>
+            </div>
+          </ion-card>
+
+          <ion-card class="tile">
+            <div class="body">
+              <ion-icon name="stopwatch-outline"></ion-icon>
+              <div>
+                <div class="label">Round-trip delay</div>
+                <div class="value" id="rtt">-</div>
+              </div>
+            </div>
+          </ion-card>
+
+          <ion-card class="tile">
+            <div class="body">
+              <ion-toggle id="save-toggle" aria-label="Data saver"></ion-toggle>
+              <div>
+                <div class="label">Data saver</div>
+                <div class="value" id="save-data">-</div>
+              </div>
+            </div>
+          </ion-card>
+        </div>
+      </main>
+    </ion-content>
+  </ion-app>
+
+  <script>
+    const connection =
+      navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+
+    function showUnavailable() {
+      document.getElementById('dashboard').outerHTML =
+        '<div class="unavailable" role="status">Connection details unavailable</div>';
+      document.getElementById('wifi-icon').setAttribute('name', 'cloud-offline-outline');
+    }
+
+    function show(id, text) {
+      document.getElementById(id).textContent = text;
+    }
+
+    function update() {
+      const type = connection.effectiveType;
+      const downlink = connection.downlink;
+      const rtt = connection.rtt;
+      const saveData = connection.saveData;
+
+      show('quality', type ? type : 'N/A');
+      show('download', typeof downlink === 'number' ? `${downlink} Mbps` : 'N/A');
+      show('rtt', typeof rtt === 'number' ? `${rtt} ms` : 'N/A');
+      show('save-data', saveData ? 'On' : 'Off');
+
+      document.getElementById('save-toggle').checked = Boolean(saveData);
+    }
+
+    if (!connection) {
+      showUnavailable();
+    } else {
+      update();
+      connection.addEventListener('change', update);
+    }
+  </script>
+</body>
+</html>
