@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b3b37">
+  <title>QR Scanner and Generator</title>
+
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@ionic/core@8/dist/ionic/ionic.esm.js"></script>
+  <script nomodule src="https://cdn.jsdelivr.net/npm/@ionic/core@8/dist/ionic/ionic.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@7/dist/ionicons/ionicons.esm.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@ionic/core@8/css/ionic.bundle.css">
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0b3b37;
+      --yellow: #f5b83d;
+      --ink: #0b2b28;
+      --mint: #c9f2dc;
+      --muted: #bfe3d6;
+    }
+
+    html, body { background: var(--bg); }
+
+    ion-header ion-toolbar {
+      --background: var(--bg);
+      --color: #fff;
+      --border-width: 0 0 1px 0;
+      --border-color: rgba(255, 255, 255, 0.12);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; padding-left: 14px; font-weight: 700; font-size: 1.2rem; }
+    .brand ion-icon { font-size: 26px; }
+
+    ion-content { --background: var(--bg); --color: #fff; }
+
+    .screen {
+      max-width: 460px;
+      margin: 0 auto;
+      padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+    }
+
+    ion-segment {
+      --background: rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 3px;
+    }
+    ion-segment-button {
+      --color: var(--muted);
+      --color-checked: var(--ink);
+      --indicator-color: var(--yellow);
+      --border-radius: 11px;
+      --indicator-box-shadow: none;
+      font-weight: 700;
+      min-height: 44px;
+    }
+    ion-segment-button::part(indicator-background) { background: var(--yellow); border-radius: 11px; }
+
+    h1 { margin: 20px 0 4px; font-size: 1.6rem; font-weight: 800; }
+    .subtitle { margin: 0 0 16px; color: var(--muted); }
+
+    section[hidden] { display: none; }
+
+    ion-button { margin: 0; --border-radius: 12px; font-weight: 700; }
+    .primary { --background: var(--yellow); --color: var(--ink); --background-activated: #e0a52c; }
+    .outline { --color: #fff; --border-color: #fff; }
+    .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+    [hidden] { display: none !important; }
+
+    /* Scanner */
+    .viewer {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .placeholder ion-icon { font-size: 52px; }
+    .viewer.live .placeholder { display: none; }
+
+    .aim {
+      position: absolute;
+      inset: 18% 14%;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      border-radius: 18px;
+      box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+      display: none;
+      transition: border-color 0.2s;
+    }
+    .viewer.live .aim { display: block; }
+    .viewer.found .aim { border-color: #4ade80; }
+
+    .badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 3px 10px;
+      border-radius: 8px;
+      background: var(--mint);
+      color: var(--ink);
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: none;
+    }
+    .viewer.live .badge { display: block; }
+
+    .result {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .result.found { background: rgba(74, 222, 128, 0.14); border-color: rgba(74, 222, 128, 0.6); }
+    .result .label { font-size: 0.75rem; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+    .result .data { margin-top: 6px; font-size: 1.05rem; font-weight: 600; word-break: break-word; overflow-wrap: anywhere; }
+    .result.empty .data { color: rgba(255, 255, 255, 0.6); font-weight: 500; }
+    .result .row { display: flex; gap: 10px; margin-top: 12px; }
+    .result .row > * { flex: 1; }
+
+    /* Generator */
+    label.field { display: block; margin-bottom: 8px; font-weight: 700; font-size: 0.95rem; }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 96px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font: inherit;
+      resize: vertical;
+    }
+    textarea::placeholder { color: rgba(255, 255, 255, 0.45); }
+    textarea:focus { outline: 2px solid var(--yellow); outline-offset: 1px; }
+    textarea.invalid { border-color: #ffb4a8; }
+
+    .qr-wrap { margin-top: 20px; display: flex; justify-content: center; }
+    .qr-box { padding: 16px; border-radius: 18px; background: #fff; line-height: 0; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); }
+    .qr-box canvas { width: 240px; height: 240px; }
+
+    .status { margin: 14px 0 0; min-height: 1.4em; font-size: 0.9rem; color: var(--muted); }
+    .status.error { color: #ffb4a8; }
+    .gen-status { text-align: center; }
+  </style>
+</head>
+
+<body>
+  <ion-app>
+    <ion-header>
+      <ion-toolbar>
+        <div class="brand"><ion-icon name="radio-button-on-outline"></ion-icon> Ionic QR</div>
+      </ion-toolbar>
+    </ion-header>
+
+    <ion-content>
+      <main class="screen">
+        <ion-segment id="mode" value="scan">
+          <ion-segment-button value="scan">
+            <ion-label>Scan</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="generate">
+            <ion-label>Generate</ion-label>
+          </ion-segment-button>
+        </ion-segment>
+
+        <!-- Mode 1: QR code reading -->
+        <section id="scan-section">
+          <h1>Scan a QR code</h1>
+          <p class="subtitle">Point the camera at a QR code. The result updates live.</p>
+
+          <div class="viewer" id="viewer">
+            <video id="video" autoplay muted playsinline></video>
+            <div class="placeholder">
+              <ion-icon name="scan-outline"></ion-icon>
+              <span>Camera is off</span>
+            </div>
+            <div class="aim"></div>
+            <span class="badge">Live</span>
+          </div>
+
+          <div class="stack">
+            <ion-button id="start-button" class="primary" expand="block" size="large">
+              <ion-icon slot="start" name="camera-outline"></ion-icon>
+              Start scanning
+            </ion-button>
+            <ion-button id="stop-button" class="outline" fill="outline" expand="block" hidden>
+              <ion-icon slot="start" name="stop-circle-outline"></ion-icon>
+              Stop camera
+            </ion-button>
+          </div>
+
+          <p class="status" id="scan-status" role="status"></p>
+
+          <div class="result empty" id="result" aria-live="polite">
+            <div class="label">Decoded data</div>
+            <div class="data" id="result-data">Start the camera to scan.</div>
+            <div class="row" id="result-actions" hidden>
+              <ion-button id="copy-button" class="outline" fill="outline" size="small">
+                <ion-icon slot="start" name="copy-outline"></ion-icon>
+                Copy
+              </ion-button>
+              <ion-button id="open-link" class="primary" size="small" hidden>
+                <ion-icon slot="start" name="open-outline"></ion-icon>
+                Open link
+              </ion-button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Mode 2: QR code generation -->
+        <section id="generate-section" hidden>
+          <h1>Generate a QR code</h1>
+          <p class="subtitle">Type a link or any text to turn it into a QR code.</p>
+
+          <label class="field" for="qr-text">Text or link</label>
+          <textarea id="qr-text" placeholder="https://example.com" autocomplete="off"></textarea>
+
+          <div class="stack">
+            <ion-button id="generate-button" class="primary" expand="block" size="large">
+              <ion-icon slot="start" name="qr-code-outline"></ion-icon>
+              Generate QR code
+            </ion-button>
+          </div>
+
+          <p class="status gen-status" id="gen-status" role="status"></p>
+
+          <div class="qr-wrap">
+            <div class="qr-box" id="qr-box" hidden>
+              <canvas id="qr-canvas"></canvas>
+            </div>
+          </div>
+
+          <div class="stack">
+            <ion-button id="download-button" class="outline" fill="outline" expand="block" hidden>
+              <ion-icon slot="start" name="download-outline"></ion-icon>
+              Download PNG
+            </ion-button>
+          </div>
+        </section>
+      </main>
+    </ion-content>
+  </ion-app>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // ---------- Mode switching ----------
+    const mode = $('mode');
+    const scanSection = $('scan-section');
+    const generateSection = $('generate-section');
+
+    mode.addEventListener('ionChange', (event) => {
+      const value = event.detail.value;
+      scanSection.hidden = value !== 'scan';
+      generateSection.hidden = value !== 'generate';
+      // The camera is only needed in scan mode, so release it when leaving.
+      if (value !== 'scan' && stream) stopCamera('Camera stopped.');
+    });
+
+    // ---------- Scanner (WebRTC + jsQR) ----------
+    const video = $('video');
+    const viewer = $('viewer');
+    const startButton = $('start-button');
+    const stopButton = $('stop-button');
+    const scanStatus = $('scan-status');
+    const resultBox = $('result');
+    const resultData = $('result-data');
+    const resultActions = $('result-actions');
+    const copyButton = $('copy-button');
+    const openLink = $('open-link');
+
+    const scanCanvas = document.createElement('canvas');
+    const scanContext = scanCanvas.getContext('2d', { willReadFrequently: true });
+
+    let stream = null;
+    let frameRequest = 0;
+    let lastScanTime = 0;
+    let lastFoundTime = 0;
+    let lastData = '';
+
+    const SCAN_INTERVAL_MS = 120;   // about 8 decode attempts per second
+    const HOLD_MS = 1200;           // keep the last result briefly before saying "not detected"
+    const MAX_SCAN_WIDTH = 480;     // downscale frames so decoding stays fast on phones
+
+    function setScanStatus(text, isError = false) {
+      scanStatus.textContent = text;
+      scanStatus.classList.toggle('error', isError);
+    }
+
+    function cameraErrorMessage(error) {
+      switch (error && error.name) {
+        case 'NotAllowedError':
+        case 'SecurityError':
+          return 'Camera permission was denied. Allow camera access in your browser settings, then try again.';
+        case 'NotFoundError':
+        case 'DevicesNotFoundError':
+          return 'No camera was found on this device.';
+        case 'NotReadableError':
+        case 'TrackStartError':
+          return 'The camera is being used by another app. Close it and try again.';
+        case 'OverconstrainedError':
+          return 'No camera matches the requested settings.';
+        case 'AbortError':
+          return 'The camera could not be started. Please try again.';
+        default:
+          return 'Could not open the camera.';
+      }
+    }
+
+    function showNoCode() {
+      resultBox.classList.remove('found');
+      resultBox.classList.add('empty');
+      viewer.classList.remove('found');
+      resultData.textContent = 'No QR code detected';
+      resultActions.hidden = true;
+      lastData = '';
+    }
+
+    function showCode(data) {
+      lastFoundTime = performance.now();
+      viewer.classList.add('found');
+      if (data === lastData) return;
+
+      lastData = data;
+      resultBox.classList.add('found');
+      resultBox.classList.remove('empty');
+      resultData.textContent = data;
+      resultActions.hidden = false;
+
+      const isLink = /^https?:\/\//i.test(data);
+      openLink.hidden = !isLink;
+    }
+
+    function tick(now) {
+      frameRequest = requestAnimationFrame(tick);
+      if (now - lastScanTime < SCAN_INTERVAL_MS) return;
+      lastScanTime = now;
+
+      if (video.readyState < video.HAVE_ENOUGH_DATA || !video.videoWidth) return;
+
+      const scale = Math.min(1, MAX_SCAN_WIDTH / video.videoWidth);
+      const width = Math.round(video.videoWidth * scale);
+      const height = Math.round(video.videoHeight * scale);
+      scanCanvas.width = width;
+      scanCanvas.height = height;
+      scanContext.drawImage(video, 0, 0, width, height);
+
+      const image = scanContext.getImageData(0, 0, width, height);
+      const code = jsQR(image.data, width, height, { inversionAttempts: 'dontInvert' });
+
+      if (code && code.data) {
+        showCode(code.data);
+      } else if (now - lastFoundTime > HOLD_MS) {
+        showNoCode();
+      }
+    }
+
+    async function startCamera() {
+      if (!window.isSecureContext) {
+        setScanStatus('The camera needs a secure page. Open this app over https or localhost.', true);
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setScanStatus('This browser does not support camera access.', true);
+        return;
+      }
+      if (typeof jsQR === 'undefined') {
+        setScanStatus('The jsQR library could not load. Check your internet connection and reload.', true);
+        return;
+      }
+
+      startButton.disabled = true;
+      setScanStatus('Asking for camera permission...');
+
+      try {
+        // Prefer the back camera on phones; falls back to any camera.
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+
+        // If the camera is unplugged or taken by another app, report it.
+        stream.getVideoTracks().forEach((track) => {
+          track.addEventListener('ended', () => stopCamera('The camera stopped unexpectedly.', true));
+        });
+
+        video.srcObject = stream;
+        await video.play();
+
+        viewer.classList.add('live');
+        startButton.hidden = true;
+        stopButton.hidden = false;
+        setScanStatus('Camera is on. Hold a QR code inside the frame.');
+
+        lastFoundTime = 0;
+        showNoCode();
+        cancelAnimationFrame(frameRequest);
+        frameRequest = requestAnimationFrame(tick);
+      } catch (error) {
+        stopCamera(cameraErrorMessage(error), true);
+      } finally {
+        startButton.disabled = false;
+      }
+    }
+
+    function stopCamera(message, isError = false) {
+      cancelAnimationFrame(frameRequest);
+      frameRequest = 0;
+
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+
+      viewer.classList.remove('live', 'found');
+      startButton.hidden = false;
+      stopButton.hidden = true;
+      if (message !== undefined) setScanStatus(message, isError);
+
+      if (lastData) {
+        // Keep the last decoded result visible after stopping.
+        return;
+      }
+      resultBox.classList.remove('found');
+      resultBox.classList.add('empty');
+      resultData.textContent = 'Start the camera to scan.';
+      resultActions.hidden = true;
+    }
+
+    startButton.addEventListener('click', startCamera);
+    stopButton.addEventListener('click', () => stopCamera('Camera stopped.'));
+
+    // Release the camera when the page is hidden (tab switch, screen off).
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && stream) stopCamera('Camera stopped because the page was hidden.');
+    });
+
+    copyButton.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(resultData.textContent);
+        setScanStatus('Copied to clipboard.');
+      } catch (error) {
+        setScanStatus('Could not copy. Select the text and copy it manually.', true);
+      }
+    });
+
+    openLink.addEventListener('click', () => {
+      const url = resultData.textContent;
+      if (/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener');
+    });
+
+    // ---------- Generator (qrcode.js) ----------
+    const textInput = $('qr-text');
+    const generateButton = $('generate-button');
+    const downloadButton = $('download-button');
+    const qrBox = $('qr-box');
+    const qrCanvas = $('qr-canvas');
+    const genStatus = $('gen-status');
+
+    function setGenStatus(text, isError = false) {
+      genStatus.textContent = text;
+      genStatus.classList.toggle('error', isError);
+      textInput.classList.toggle('invalid', isError);
+    }
+
+    function hideQr() {
+      qrBox.hidden = true;
+      downloadButton.hidden = true;
+    }
+
+    async function generate() {
+      const text = textInput.value.trim();
+
+      if (!text) {
+        hideQr();
+        setGenStatus('Please type some text or a link first.', true);
+        return;
+      }
+      if (typeof QRCode === 'undefined') {
+        hideQr();
+        setGenStatus('The QR library could not load. Check your internet connection and reload.', true);
+        return;
+      }
+
+      try {
+        // Draw large so the saved PNG stays sharp; CSS shows it smaller.
+        await QRCode.toCanvas(qrCanvas, text, {
+          width: 600,
+          margin: 1,
+          errorCorrectionLevel: 'M',
+          color: { dark: '#000000', light: '#ffffff' }
+        });
+        qrBox.hidden = false;
+        downloadButton.hidden = false;
+        setGenStatus('QR code ready. Scan it with any QR reader.');
+      } catch (error) {
+        hideQr();
+        setGenStatus('That text is too long for a QR code. Try something shorter.', true);
+      }
+    }
+
+    generateButton.addEventListener('click', generate);
+
+    textInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) generate();
+    });
+
+    // Hide an old code as soon as the text changes.
+    textInput.addEventListener('input', () => {
+      if (!qrBox.hidden) hideQr();
+      setGenStatus('');
+    });
+
+    downloadButton.addEventListener('click', () => {
+      qrCanvas.toBlob((blob) => {
+        if (!blob) {
+          setGenStatus('Could not create the PNG file.', true);
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'qr-code.png';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }, 'image/png');
+    });
+  </script>
+</body>
+</html>
