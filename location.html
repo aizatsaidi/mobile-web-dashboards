@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b3b37">
+  <title>My Location</title>
+
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@ionic/core@8/dist/ionic/ionic.esm.js"></script>
+  <script nomodule src="https://cdn.jsdelivr.net/npm/@ionic/core@8/dist/ionic/ionic.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@7/dist/ionicons/ionicons.esm.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@ionic/core@8/css/ionic.bundle.css">
+
+  <style>
+    :root {
+      --bg: #0b3b37;
+      --yellow: #f5b83d;
+      --ink: #0b2b28;
+      --muted: #bfe3d6;
+    }
+
+    html, body { background: var(--bg); }
+
+    ion-header ion-toolbar {
+      --background: var(--bg);
+      --color: #fff;
+      --border-width: 0 0 1px 0;
+      --border-color: rgba(255, 255, 255, 0.12);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; padding-left: 14px; font-weight: 700; font-size: 1.2rem; }
+    .brand ion-icon { font-size: 26px; }
+
+    ion-content { --background: var(--bg); --color: #fff; }
+
+    .screen {
+      max-width: 460px;
+      margin: 0 auto;
+      padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
+    }
+
+    h1 { margin: 6px 0 4px; font-size: 1.8rem; font-weight: 800; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); }
+
+    ion-button { margin: 0; --border-radius: 12px; font-weight: 700; }
+    .primary { --background: var(--yellow); --color: var(--ink); --background-activated: #e0a52c; }
+    .outline { --color: #fff; --border-color: #fff; }
+    .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+    [hidden] { display: none !important; }
+
+    .status { margin: 14px 0 0; min-height: 1.4em; font-size: 0.95rem; color: var(--muted); }
+    .status.error { color: #ffb4a8; }
+
+    .card {
+      margin-top: 14px;
+      padding: 18px 16px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .summary { margin: 0 0 14px; font-size: 1.25rem; font-weight: 800; text-align: center; word-break: break-word; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .item {
+      padding: 14px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .item.wide { grid-column: 1 / -1; }
+    .item .k { font-size: 0.72rem; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+    .item .v { margin-top: 4px; font-size: 1.15rem; font-weight: 700; word-break: break-word; }
+  </style>
+</head>
+
+<body>
+  <ion-app>
+    <ion-header>
+      <ion-toolbar>
+        <div class="brand"><ion-icon name="radio-button-on-outline"></ion-icon> Ionic</div>
+      </ion-toolbar>
+    </ion-header>
+
+    <ion-content>
+      <main class="screen">
+        <h1>My location</h1>
+        <p class="subtitle">Find your current position using the browser Geolocation API.</p>
+
+        <div class="stack">
+          <ion-button id="locate-button" class="primary" expand="block" size="large">
+            <ion-icon slot="start" name="locate-outline"></ion-icon>
+            Get my location
+          </ion-button>
+        </div>
+
+        <p class="status" id="status" role="status"></p>
+
+        <div class="card" id="card" hidden>
+          <p class="summary" id="location"></p>
+          <div class="grid">
+            <div class="item">
+              <div class="k">Latitude</div>
+              <div class="v" id="lat">-</div>
+            </div>
+            <div class="item">
+              <div class="k">Longitude</div>
+              <div class="v" id="lon">-</div>
+            </div>
+            <div class="item">
+              <div class="k">Accuracy</div>
+              <div class="v" id="acc">-</div>
+            </div>
+            <div class="item">
+              <div class="k">Time</div>
+              <div class="v" id="time">-</div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <ion-button id="map-button" class="primary" expand="block" href="#" target="_blank" rel="noopener">
+              <ion-icon slot="start" name="map-outline"></ion-icon>
+              Open in Google Maps
+            </ion-button>
+            <ion-button id="copy-button" class="outline" fill="outline" expand="block">
+              <ion-icon slot="start" name="copy-outline"></ion-icon>
+              Copy coordinates
+            </ion-button>
+          </div>
+        </div>
+      </main>
+    </ion-content>
+  </ion-app>
+
+  <script>
+    const locateButton = document.getElementById('locate-button');
+    const mapButton = document.getElementById('map-button');
+    const copyButton = document.getElementById('copy-button');
+    const card = document.getElementById('card');
+    const status = document.getElementById('status');
+
+    let lastCoords = '';
+
+    function setStatus(text, isError = false) {
+      status.textContent = text;
+      status.classList.toggle('error', isError);
+    }
+
+    function errorMessage(error) {
+      switch (error && error.code) {
+        case 1: // PERMISSION_DENIED
+          return 'Location permission was denied. Allow location access in your browser settings and try again.';
+        case 2: // POSITION_UNAVAILABLE
+          return 'Your location could not be determined. Check that location services are on.';
+        case 3: // TIMEOUT
+          return 'Finding your location took too long. Try again, ideally with a clearer view of the sky or a better connection.';
+        default:
+          return 'Could not get your location.';
+      }
+    }
+
+    function showPosition(position) {
+      const { latitude, longitude, accuracy } = position.coords;
+
+      document.getElementById('location').textContent =
+        `${latitude}, ${longitude} (±${accuracy} m)`;
+      document.getElementById('lat').textContent = latitude.toFixed(6);
+      document.getElementById('lon').textContent = longitude.toFixed(6);
+      document.getElementById('acc').textContent = `±${Math.round(accuracy)} m`;
+      document.getElementById('time').textContent = new Date(position.timestamp).toLocaleTimeString();
+
+      lastCoords = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+      mapButton.setAttribute('href', `https://www.google.com/maps?q=${latitude},${longitude}`);
+
+      card.hidden = false;
+      setStatus('Location found.');
+    }
+
+    locateButton.addEventListener('click', () => {
+      if (!('geolocation' in navigator)) {
+        card.hidden = true;
+        setStatus('This browser does not support geolocation.', true);
+        return;
+      }
+      if (!window.isSecureContext) {
+        card.hidden = true;
+        setStatus('Location needs a secure page. Open this app over https or localhost.', true);
+        return;
+      }
+
+      locateButton.disabled = true;
+      setStatus('Finding your location...');
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          showPosition(position);
+          locateButton.disabled = false;
+        },
+        (error) => {
+          card.hidden = true;
+          setStatus(errorMessage(error), true);
+          locateButton.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    });
+
+    copyButton.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(lastCoords);
+        setStatus('Coordinates copied.');
+      } catch (error) {
+        setStatus('Could not copy. Select the numbers and copy them manually.', true);
+      }
+    });
+  </script>
+</body>
+</html>
